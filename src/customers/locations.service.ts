@@ -5,7 +5,7 @@ import { compact } from '../catalogue/catalogue-admin.service.js';
 import type { CreateLocationDto, UpdateLocationDto } from './dto/location.dto.js';
 
 const LOCATION_COLUMNS =
-  'id, label, address_line, neighbourhood, city, state, country, latitude, longitude, notes, source, is_default, created_at';
+  'id, label, address_line, neighbourhood, city, state, country, latitude, longitude, notes, source, is_default, created_at, lga';
 
 /**
  * Saved locations belong to a user, not to a job.
@@ -16,7 +16,7 @@ const LOCATION_COLUMNS =
  */
 @Injectable()
 export class LocationsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService) { }
 
   async list(userId: string) {
     const { data } = await this.db
@@ -60,6 +60,7 @@ export class LocationsService {
       notes: dto.notes ?? null,
       source: dto.source ?? 'MANUAL',
       is_default: dto.isDefault ?? false,
+      lga: dto.lga ?? null,
     }, LOCATION_COLUMNS);
   }
 
@@ -77,6 +78,7 @@ export class LocationsService {
       longitude: dto.longitude,
       notes: dto.notes,
       is_default: dto.isDefault,
+      lga: dto.lga
     }), LOCATION_COLUMNS, 'Location');
   }
 

@@ -54,6 +54,12 @@ export class CreateLocationDto {
   @ApiPropertyOptional({ default: false, description: 'Pre-select this location on new job posts' })
   @IsOptional() @IsBoolean()
   isDefault?: boolean;
+
+  @ApiPropertyOptional({ example: 'Eti-Osa' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  lga?: string;
 }
 
 export class UpdateLocationDto {
@@ -66,6 +72,12 @@ export class UpdateLocationDto {
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsLongitude() longitude?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) notes?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isDefault?: boolean;
+
+  @ApiPropertyOptional({ example: 'Eti-Osa' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  lga?: string;
 }
 
 export class LocationDto {
@@ -81,4 +93,6 @@ export class LocationDto {
   @ApiPropertyOptional({ nullable: true }) notes: string | null;
   @ApiProperty() is_default: boolean;
   @ApiProperty({ format: 'date-time' }) created_at: string;
+  @ApiPropertyOptional({ nullable: true, example: 'Eti-Osa' })
+  lga: string | null;
 }
