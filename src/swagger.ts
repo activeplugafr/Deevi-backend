@@ -49,6 +49,8 @@ export const buildSwaggerDocument = (app: INestApplication, config: DeeviConfig)
       { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', in: 'header' },
       'bearer',
     )
+
+    .addServer('https://deevi-backend.onrender.com', 'Production')
     .addServer(`http://localhost:${config.port}`, 'Local development')
     .addTag('Health', 'Liveness, readiness and integration status')
     .addTag('Authentication', 'Signup, login, Google OAuth, password management')
