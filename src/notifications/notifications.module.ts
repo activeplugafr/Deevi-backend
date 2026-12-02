@@ -8,6 +8,7 @@ import {
 import { MockEmailProvider } from './providers/mock-email.provider.js';
 import { MockPushProvider } from './providers/mock-push.provider.js';
 import { ResendEmailProvider } from './providers/resend-email.provider.js';
+import { WebPushProvider } from './providers/web-push.provider.js';
 import { loadConfiguration } from '../config/configuration.js';
 
 /**
@@ -23,7 +24,13 @@ const emailProviderFactory = (): EmailProvider => {
   return new MockEmailProvider();
 };
 
-const pushProviderFactory = (): PushProvider => new MockPushProvider();
+const pushProviderFactory = (): PushProvider => {
+  const config = loadConfiguration();
+  if (config.push.webPushConfigured) {
+    return new WebPushProvider(config.push.vapidSubject, config.push.vapidPublicKey, config.push.vapidPrivateKey);
+  }
+  return new MockPushProvider();
+};
 
 @Global()
 @Module({

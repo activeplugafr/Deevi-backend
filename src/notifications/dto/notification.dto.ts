@@ -61,3 +61,5 @@ export class PushTokenDto {
   @MaxLength(512)
   token: string;
 }
+
+export * from './push-subscription.dto.js';

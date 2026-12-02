@@ -1,12 +1,15 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { NotificationsReadService } from './notifications.service.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { Public } from '../common/decorators/public.decorator.js';
 import { ApiPaginatedResponse } from '../common/decorators/api-paginated.decorator.js';
 import { MessageResponseDto } from '../common/dto/api-error.dto.js';
+import { loadConfiguration } from '../config/configuration.js';
 import {
   ListNotificationsQueryDto, NotificationDto, NotificationPreferencesDto,
-  PushTokenDto, UnreadCountDto, UpdateNotificationPreferencesDto,
+  PushPublicKeyDto, PushTokenDto, RegisterPushSubscriptionDto, UnregisterPushSubscriptionDto,
+  UnreadCountDto, UpdateNotificationPreferencesDto,
 } from './dto/notification.dto.js';
 import type { AuthUser } from '../common/types/auth-user.js';
 
@@ -86,6 +89,46 @@ export class NotificationsController {
     if (dto.smsEnabled !== undefined) values.sms_enabled = dto.smsEnabled;
     if (dto.mutedTypes !== undefined) values.muted_types = dto.mutedTypes;
     return this.notifications.updatePreferences(user.id, values);
+  }
+
+  @Get('push/public-key')
+  @Public()
+  @ApiOperation({ summary: 'Get the VAPID public key for Web Push subscriptions' })
+  @ApiOkResponse({ type: PushPublicKeyDto })
+  getPushPublicKey(): PushPublicKeyDto {
+    const config = loadConfiguration();
+    return { publicKey: config.push.vapidPublicKey };
+  }
+
+  @Post('push-subscriptions')
+  @ApiOperation({ summary: 'Register a browser push subscription for the current user' })
+  @ApiOkResponse({ type: MessageResponseDto })
+  async registerPushSubscription(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: RegisterPushSubscriptionDto,
+    @Headers('user-agent') userAgent?: string,
+  ): Promise<MessageResponseDto> {
+    await this.notifications.registerPushSubscription(user.id, {
+      endpoint: dto.endpoint,
+      keys: dto.keys,
+      expirationTime: dto.expirationTime,
+      deviceLabel: dto.deviceLabel,
+      userAgent,
+    });
+    return { message: 'Push subscription registered' };
+  }
+
+  @Delete('push-subscriptions')
+  @ApiOperation({ summary: 'Remove a browser push subscription for the current user' })
+  @ApiOkResponse({ type: MessageResponseDto })
+  async removePushSubscription(
+    @CurrentUser() user: AuthUser,
+    @Body() body?: { endpoint?: string },
+    @Query('endpoint') endpoint?: string,
+  ): Promise<MessageResponseDto> {
+    const target = (typeof body?.endpoint === 'string' && body.endpoint) ? body.endpoint : endpoint;
+    if (target) await this.notifications.removePushSubscription(user.id, target);
+    return { message: 'Push subscription removed' };
   }
 
   @Post('push-tokens')
