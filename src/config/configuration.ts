@@ -22,7 +22,15 @@ export interface DeeviConfig {
   };
   google: { clientId: string; clientSecret: string; redirectUri: string; configured: boolean };
   email: { provider: string; from: string; apiKey: string; configured: boolean };
-  push: { provider: string; apiKey: string; configured: boolean };
+  push: {
+    provider: string;
+    apiKey: string;
+    configured: boolean;
+    vapidPublicKey: string;
+    vapidPrivateKey: string;
+    vapidSubject: string;
+    webPushConfigured: boolean;
+  };
   maps: { provider: string; apiKey: string; configured: boolean };
   payments: { provider: string; secretKey: string; publicKey: string; webhookSecret: string; configured: boolean };
   redis: { url: string; configured: boolean };
@@ -87,6 +95,10 @@ export const loadConfiguration = (): DeeviConfig => {
       provider: process.env.PUSH_PROVIDER ?? 'mock',
       apiKey: process.env.PUSH_API_KEY ?? '',
       configured: Boolean(process.env.PUSH_API_KEY),
+      vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? '',
+      vapidPrivateKey: process.env.VAPID_PRIVATE_KEY ?? '',
+      vapidSubject: process.env.VAPID_SUBJECT ?? 'mailto:support@deevi.ng',
+      webPushConfigured: Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && process.env.VAPID_SUBJECT),
     },
 
     maps: {

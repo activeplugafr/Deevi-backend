@@ -7,8 +7,16 @@ export interface EmailMessage {
   data?: Record<string, unknown>;
 }
 
+export interface WebPushSubscription {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  expirationTime?: number | null;
+}
+
 export interface PushMessage {
   tokens: string[];
+  subscriptions?: WebPushSubscription[];
   title: string;
   body: string;
   data?: Record<string, unknown>;
@@ -21,6 +29,7 @@ export interface DeliveryResult {
   error?: string;
   /** True when the send was simulated rather than actually transmitted. */
   mocked: boolean;
+  expiredEndpoints?: string[];
 }
 
 export interface EmailProvider {

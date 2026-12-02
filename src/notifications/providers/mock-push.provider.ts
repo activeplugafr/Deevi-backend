@@ -9,10 +9,12 @@ export class MockPushProvider implements PushProvider {
   private readonly logger = new Logger('MockPush');
 
   async send(message: PushMessage): Promise<DeliveryResult> {
-    if (!message.tokens.length) {
-      return { delivered: false, provider: this.name, error: 'No device tokens registered', mocked: true };
+    const tokenCount = message.tokens?.length ?? 0;
+    const subscriptionCount = message.subscriptions?.length ?? 0;
+    if (!tokenCount && !subscriptionCount) {
+      return { delivered: false, provider: this.name, error: 'No push targets registered', mocked: true };
     }
-    this.logger.log(`[MOCK PUSH] devices=${message.tokens.length} title="${message.title}"`);
+    this.logger.log(`[MOCK PUSH] tokens=${tokenCount} subscriptions=${subscriptionCount} title="${message.title}"`);
     return {
       delivered: true,
       provider: this.name,

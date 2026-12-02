@@ -107,14 +107,38 @@ export class NotificationsService implements OnModuleInit {
 
     if (policy.push && (prefs?.push_enabled ?? true)) {
       const tokens: string[] = prefs?.push_tokens ?? [];
-      if (tokens.length) {
+      const subscriptions = await this.db
+        .from('push_subscriptions')
+        .select('endpoint, p256dh, auth, expiration_time')
+        .eq('user_id', input.userId);
+
+      if (subscriptions.error) {
+        this.logger.warn(`Failed to load push subscriptions for user ${input.userId}: ${subscriptions.error.message}`);
+      }
+
+      const webSubscriptions = (subscriptions.data ?? []).map((row: any) => ({
+        endpoint: row.endpoint,
+        p256dh: row.p256dh,
+        auth: row.auth,
+        expirationTime: row.expiration_time ? new Date(row.expiration_time).getTime() : null,
+      }));
+
+      if (tokens.length || webSubscriptions.length) {
+        const url = await this.resolveNotificationUrl(input.userId, input.type, input.entityType, input.entityId);
         await this.queue.enqueue(JobName.SEND_PUSH, {
           notificationId: notification.id,
           userId: input.userId,
           tokens,
+          subscriptions: webSubscriptions,
           title: rendered.title,
           body: rendered.body,
-          data: { type: input.type, entityId: input.entityId ?? null },
+          data: {
+            type: input.type,
+            entityType: input.entityType ?? null,
+            entityId: input.entityId ?? null,
+            notificationId: notification.id,
+            url,
+          },
         });
       }
     }
@@ -145,19 +169,32 @@ export class NotificationsService implements OnModuleInit {
   }
 
   private async deliverPush(payload: any): Promise<void> {
+    const subscriptions = Array.isArray(payload.subscriptions) ? payload.subscriptions : [];
+    const tokens = Array.isArray(payload.tokens) ? payload.tokens : [];
     const result = await this.push.send({
-      tokens: payload.tokens ?? [],
+      tokens,
+      subscriptions,
       title: payload.title,
       body: payload.body,
       data: payload.data,
     });
+
+    const expiredEndpoints: string[] = result.expiredEndpoints ?? [];
+    if (expiredEndpoints.length) {
+      await this.db.from('push_subscriptions').delete().in('endpoint', expiredEndpoints);
+    }
 
     await this.db.from('notification_deliveries').insert({
       notification_id: payload.notificationId ?? null,
       user_id: payload.userId ?? null,
       channel: 'PUSH',
       provider: result.provider,
-      payload: { mocked: result.mocked, tokens: (payload.tokens ?? []).length },
+      payload: {
+        mocked: result.mocked,
+        tokens: tokens.length,
+        subscriptions: subscriptions.length,
+        expiredSubscriptions: expiredEndpoints.length,
+      },
       status: result.delivered ? 'SENT' : 'FAILED',
       error: result.error ?? null,
       attempts: 1,
@@ -185,6 +222,44 @@ export class NotificationsService implements OnModuleInit {
       template: { jobTitle: post?.title },
       data: { jobId: job.id },
     });
+  }
+
+  private async resolveNotificationUrl(
+    userId: string,
+    type: string,
+    entityType?: string,
+    entityId?: string,
+  ): Promise<string> {
+    const user = await this.db.maybeOne<{ roles: string[] | null }>('users', 'roles', { id: userId });
+    const roles = user?.roles ?? [];
+    const isAdmin = roles.includes('ADMIN');
+    const isArtisan = roles.includes('ARTISAN');
+    const notificationsPath = isAdmin ? '/admin/notifications' : isArtisan ? '/artisan/notifications' : '/notifications';
+
+    if (!entityId || !entityType) return notificationsPath;
+
+    const normalizedType = entityType.toUpperCase();
+    if (normalizedType.includes('JOB')) {
+      if (isArtisan) return `/artisan/jobs/${entityId}`;
+      if (isAdmin) return `/admin/jobs/${entityId}`;
+      return `/jobs/${entityId}`;
+    }
+
+    if (normalizedType.includes('APPLICATION')) {
+      if (isArtisan) return '/artisan/applications';
+      return notificationsPath;
+    }
+
+    if (normalizedType.includes('CONVERSATION') || normalizedType.includes('MESSAGE')) {
+      if (isArtisan) return `/artisan/messages/${entityId}`;
+      if (isAdmin) return `/admin/messages/${entityId}`;
+      return `/messages/${entityId}`;
+    }
+
+    if (type === 'REVIEW_RECEIVED' && isArtisan) return '/artisan/reviews';
+    if (type.startsWith('ARTISAN_') && isArtisan) return '/artisan/verification';
+
+    return notificationsPath;
   }
 }
 
@@ -297,5 +372,38 @@ export class NotificationsReadService {
     await this.db.from('notification_preferences')
       .update({ push_tokens: tokens.filter((t) => t !== token) })
       .eq('user_id', userId);
+  }
+
+  async registerPushSubscription(
+    userId: string,
+    input: { endpoint: string; keys: { p256dh: string; auth: string }; expirationTime?: number | null; userAgent?: string | null; deviceLabel?: string | null },
+  ): Promise<void> {
+    const existing = await this.db.maybeOne<{ id: string; user_id: string }>(
+      'push_subscriptions',
+      'id, user_id',
+      { endpoint: input.endpoint },
+    );
+
+    const values = {
+      user_id: userId,
+      endpoint: input.endpoint,
+      p256dh: input.keys.p256dh,
+      auth: input.keys.auth,
+      expiration_time: input.expirationTime ? new Date(input.expirationTime).toISOString() : null,
+      user_agent: input.userAgent ?? null,
+      device_label: input.deviceLabel ?? null,
+      last_seen_at: new Date().toISOString(),
+    };
+
+    if (existing) {
+      await this.db.from('push_subscriptions').update(values).eq('id', existing.id);
+      return;
+    }
+
+    await this.db.insertOne('push_subscriptions', values, 'id');
+  }
+
+  async removePushSubscription(userId: string, endpoint: string): Promise<void> {
+    await this.db.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint);
   }
 }
