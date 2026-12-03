@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
-import webpush from 'web-push';
+// import webpush from 'web-push';
+import * as webpush from 'web-push';
 import type { DeliveryResult, PushMessage, PushProvider, WebPushSubscription } from './notification-provider.interface.js';
 
 interface WebPushSendResult extends DeliveryResult {
