@@ -50,7 +50,17 @@ export class CreateApplicationDto {
   @ApiPropertyOptional({ example: '8 years on residential plumbing across Lagos Mainland' })
   @IsOptional() @IsString() @MaxLength(1000)
   relevantExperience?: string;
+
+  
+  @ApiPropertyOptional({ example: 'CUSTOMER' })
+  @IsOptional() @IsString() @MaxLength(1000)
+  transportFarePaidBy?: string;
+
+  @ApiPropertyOptional({ example: 25000, description: 'My transport fare, in NGN' })
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(0)
+  transportFare?: number;
 }
+
 
 export class UpdateApplicationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MinLength(20) @MaxLength(2000) message?: string;
@@ -61,6 +71,10 @@ export class UpdateApplicationDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) availabilityNote?: string;
   @ApiPropertyOptional({ format: 'date-time' }) @IsOptional() @IsDateString() canStartAt?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) relevantExperience?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) transportFarePaidBy?: string;
+  @ApiPropertyOptional() @IsOptional() @IsIn(PRICE_TYPES) transportFare?: number;
+
+
 }
 
 export class SelectArtisanDto {

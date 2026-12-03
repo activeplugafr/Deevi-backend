@@ -17,7 +17,7 @@ const APPLICATION_COLUMNS = [
   'id', 'job_post_id', 'artisan_id', 'message', 'proposed_price', 'price_type', 'currency',
   'estimated_duration_value', 'estimated_duration_unit', 'availability_note', 'can_start_at',
   'relevant_experience', 'status', 'is_boosted', 'customer_viewed_at', 'shortlisted_at',
-  'responded_at', 'withdrawn_at', 'rejection_reason', 'created_at', 'updated_at',
+  'responded_at', 'withdrawn_at', 'rejection_reason', 'created_at', 'updated_at', 'transport_fare', 'fare_charged_to'
 ].join(', ');
 
 /** Artisan detail joined onto an application for the customer's review screen. */
@@ -97,6 +97,8 @@ export class ApplicationsService {
       availability_note: dto.availabilityNote ?? null,
       can_start_at: dto.canStartAt ?? null,
       relevant_experience: dto.relevantExperience ?? null,
+      fare_charged_to: dto.transportFarePaidBy,
+      transport_fare: dto.transportFare,
       status: 'SUBMITTED',
     }, APPLICATION_COLUMNS);
 
@@ -138,7 +140,7 @@ export class ApplicationsService {
     let builder = this.db
       .select(
         'job_applications',
-        `${APPLICATION_COLUMNS}, job_posts!job_applications_job_post_id_fkey(id, title, status, city, neighbourhood, urgency, budget_min, budget_max, currency, service_id)`,
+        `${APPLICATION_COLUMNS}, job_posts!job_applications_job_post_id_fkey(id, title, status, city, neighbourhood, urgency, budget_min, budget_max, currency, service_id, transport_fare, fare_charged_to)`,
       )
       .eq('artisan_id', artisanId);
 
@@ -177,6 +179,8 @@ export class ApplicationsService {
       proposed_price: dto.proposedPrice,
       price_type: dto.priceType,
       estimated_duration_value: dto.estimatedDurationValue,
+      transport_fare: dto.transportFare,
+      fare_charged_to: dto.transportFarePaidBy,
       estimated_duration_unit: dto.estimatedDurationUnit,
       availability_note: dto.availabilityNote,
       can_start_at: dto.canStartAt,
