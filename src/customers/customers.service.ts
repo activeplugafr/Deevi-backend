@@ -4,13 +4,19 @@ import { NotFoundError } from '../common/errors/domain.exception.js';
 import { compact } from '../catalogue/catalogue-admin.service.js';
 import type { AuthUser } from '../common/types/auth-user.js';
 import { CustomerArtisansQueryDto } from './dto/artisans.dto.js';
+import { CacheService } from '../cache/cache.service.js';
+import { CacheKeys, CacheTtl } from '../cache/cache-keys.js';
 
 const PROFILE_COLUMNS =
-  'id, user_id, default_location_id, jobs_posted_count, jobs_completed_count, rating_average, rating_count, preferred_contact, created_at, avatar_url';
+  'id, user_id, default_location_id, jobs_posted_count, jobs_completed_count, rating_average, rating_count, preferred_contact, created_at, avatar_url, full_name';
 
 @Injectable()
 export class CustomersService {
-  constructor(private readonly db: DatabaseService) { }
+  constructor(
+    private readonly db: DatabaseService,
+        private readonly cache: CacheService,
+    
+  ) { }
 
   /** Creates the profile on demand so an ARTISAN can also post jobs. */
   async ensureProfile(user: AuthUser): Promise<any> {
@@ -214,4 +220,40 @@ export class CustomersService {
       isSaved: !!data,
     };
   }
+
+
+  async getPublicProfile(customerId: string) {
+      return this.cache.wrap(CacheKeys.publicArtisan(customerId), CacheTtl.publicProfile, async () => {
+        const profile = await this.db.maybeOne<any>(
+          'customer_profiles', PROFILE_COLUMNS, { id: customerId, deleted_at: null },
+        );
+        if (!profile || profile.verification_status !== 'APPROVED') {
+          throw new NotFoundError('Customer');
+        }
+  
+        const [user] = await Promise.all([
+          this.db.one('users', 'id, first_name, last_name, avatar_url, created_at', { id: profile.user_id }, 'User'),
+          // this.listServices(customerId),
+          // this.db.from('artisan_service_areas')
+          //   .select('city, state, neighbourhood, radius_km').eq('artisan_id', customerId),
+          // this.listPortfolio(customerId),
+          // this.db.from('reviews')
+          //   .select('id, rating, comment, created_at, reviewer_id')
+          //   .eq('artisan_id', customerId).eq('is_visible', true)
+          //   .order('created_at', { ascending: false }).limit(5),
+        ]);
+  
+        return {
+          ...profile,
+          user: {
+            id: user.id,
+            firstName: user.first_name,
+            lastName: user.last_name,
+            avatarUrl: user.avatar_url,
+            memberSince: user.created_at,
+          }
+        };
+      });
+    }
+  
 }

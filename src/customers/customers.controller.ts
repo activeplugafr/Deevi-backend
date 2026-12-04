@@ -9,6 +9,7 @@ import { CreateLocationDto, LocationDto, UpdateLocationDto } from './dto/locatio
 import type { AuthUser } from '../common/types/auth-user.js';
 import { ArtisansService } from './artisans/artisans.service.js';
 import { CustomerArtisansQueryDto } from './dto/artisans.dto.js';
+import { Public } from '../common/decorators/public.decorator.js';
 
 @ApiTags('Customers')
 @ApiBearerAuth()
@@ -134,4 +135,17 @@ export class CustomersController {
       artisanId,
     );
   }
+
+
+  @Public()
+    @Get(':id')
+    @ApiOperation({
+      summary: 'View a public customer profile',
+      description:
+        'Only approved customers are visible. Contact details, exact coordinates and anything from the ' +
+        'verification file are deliberately excluded.',
+    })
+    getPublicProfile(@Param('id', ParseUUIDPipe) id: string) {
+      return this.customers.getPublicProfile(id);
+    }
 }
