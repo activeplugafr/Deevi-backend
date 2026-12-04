@@ -224,15 +224,15 @@ export class CustomersService {
 
   async getPublicProfile(customerId: string) {
       return this.cache.wrap(CacheKeys.publicArtisan(customerId), CacheTtl.publicProfile, async () => {
-        const profile = await this.db.maybeOne<any>(
-          'customer_profiles', PROFILE_COLUMNS, { id: customerId, deleted_at: null },
-        );
-        if (!profile || profile.verification_status !== 'APPROVED') {
-          throw new NotFoundError('Customer');
-        }
+        // const profile = await this.db.maybeOne<any>(
+        //   'customer_profiles', PROFILE_COLUMNS, { id: customerId, deleted_at: null },
+        // );
+        // if (!profile || profile.verification_status !== 'APPROVED') {
+        //   throw new NotFoundError('Customer');
+        // }
   
         const [user] = await Promise.all([
-          this.db.one('users', 'id, first_name, last_name, avatar_url, created_at', { id: profile.user_id }, 'User'),
+          this.db.one('users', 'id, first_name, last_name, avatar_url, created_at', { id: customerId }, 'User'),
           // this.listServices(customerId),
           // this.db.from('artisan_service_areas')
           //   .select('city, state, neighbourhood, radius_km').eq('artisan_id', customerId),
@@ -244,7 +244,7 @@ export class CustomersService {
         ]);
   
         return {
-          ...profile,
+          // ...profile,
           user: {
             id: user.id,
             firstName: user.first_name,
