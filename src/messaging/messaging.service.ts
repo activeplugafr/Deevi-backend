@@ -124,10 +124,14 @@ export class MessagingService {
     const isArtisan = Boolean(user.artisanProfileId);
 
     let builder = this.db
+      // .select(
+      //   'conversations',
+      //   `${CONVERSATION_COLUMNS}, job_posts(id, title, status, city, service_id)`,
+      // )
       .select(
-        'conversations',
-        `${CONVERSATION_COLUMNS}, job_posts(id, title, status, city, service_id)`,
-      )
+  'conversations_with_users',
+  '*',
+)
       .or(`customer_id.eq.${user.id}${isArtisan ? `,artisan_user_id.eq.${user.id}` : ''}`)
       .order('last_message_at', { ascending: false, nullsFirst: false });
 
