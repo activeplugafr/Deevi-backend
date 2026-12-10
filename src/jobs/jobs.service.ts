@@ -353,7 +353,36 @@ export class JobsService {
     const media = await this.listMedia(jobPostId);
 
     if (isOwner || isAdmin) {
-      return { ...owner, media, viewerRole: isOwner ? 'OWNER' : 'ADMIN' };
+      // The engagement row carries the id reviews and lifecycle actions need.
+      // Owners always see it; attach the artisan snapshot for the summary card.
+      const engagement = await this.db.maybeOne<any>(
+        'jobs',
+        'id, job_post_id, application_id, customer_id, artisan_id, status, agreed_price, ' +
+        'currency, payment_mode, started_at, completed_at, created_at',
+        { job_post_id: jobPostId },
+      );
+      if (engagement) {
+        const artisan = await this.db.maybeOne<any>(
+          'artisan_profiles', 'id, business_name, user_id', { id: engagement.artisan_id },
+        );
+        if (artisan) {
+          const artisanUser = await this.db.maybeOne<any>(
+            'users', 'id, first_name, last_name, avatar_url', { id: artisan.user_id },
+          );
+          engagement.artisan = {
+            ...artisan,
+            first_name: artisanUser?.first_name ?? null,
+            last_name: artisanUser?.last_name ?? null,
+            avatar_url: artisanUser?.avatar_url ?? null,
+          };
+        }
+      }
+      return {
+        ...owner,
+        media,
+        viewerRole: isOwner ? 'OWNER' : 'ADMIN',
+        engagement: engagement ?? null,
+      };
     }
 
     // The exact address is released only once the artisan is engaged: before
@@ -712,63 +741,190 @@ export class JobsService {
    * Completion is the customer's call. Only they can close the loop, which is
    * what makes the resulting review meaningful.
    */
-  async complete(user: AuthUser, jobId: string) {
-    const job = await this.db.one<any>(
-      'jobs', 'id, job_post_id, customer_id, artisan_id, status', { id: jobId }, 'Job',
-    );
-    const actor: Actor = user.roles.includes('ADMIN') && job.customer_id !== user.id ? 'ADMIN' : 'CUSTOMER';
-    if (actor === 'CUSTOMER' && job.customer_id !== user.id) {
-      throw new ForbiddenError('Only the customer can confirm completion');
-    }
-    assertJobTransition(job.status as JobStatus, 'COMPLETED', actor);
+  // async complete(user: AuthUser, jobId: string) {
+  //   const job = await this.db.one<any>(
+  //     'jobs', 'id, job_post_id, customer_id, artisan_id, status', { id: jobId }, 'Job',
+  //   );
+  //   const actor: Actor = user.roles.includes('ADMIN') && job.customer_id !== user.id ? 'ADMIN' : 'CUSTOMER';
+  //   if (actor === 'CUSTOMER' && job.customer_id !== user.id) {
+  //     throw new ForbiddenError('Only the customer can confirm completion');
+  //   }
+  //   assertJobTransition(job.status as JobStatus, 'COMPLETED', actor);
 
-    const now = new Date().toISOString();
-    const updated = await this.db.updateIf<any>(
-      'jobs', { id: jobId, status: job.status },
-      { status: 'COMPLETED', completed_at: now, customer_confirmed_at: now }, 'id, status',
-    );
-    if (!updated) {
-      throw new DomainException('CONCURRENT_MODIFICATION', 'This job just changed. Reload and try again.', HttpStatus.CONFLICT);
-    }
+  //   const now = new Date().toISOString();
+  //   const updated = await this.db.updateIf<any>(
+  //     'jobs', { id: jobId, status: job.status },
+  //     { status: 'COMPLETED', completed_at: now, customer_confirmed_at: now }, 'id, status',
+  //   );
+  //   if (!updated) {
+  //     throw new DomainException('CONCURRENT_MODIFICATION', 'This job just changed. Reload and try again.', HttpStatus.CONFLICT);
+  //   }
 
-    await this.db.from('job_posts')
-      .update({ status: 'COMPLETED', completed_at: now })
-      .eq('id', job.job_post_id);
+  //   await this.db.from('job_posts')
+  //     .update({ status: 'COMPLETED', completed_at: now })
+  //     .eq('id', job.job_post_id);
 
-    // Derived counters, kept in the profile so feed ranking stays a single query.
-    const completed = await this.db.count('jobs', { artisan_id: job.artisan_id, status: 'COMPLETED' });
-    await this.db.from('artisan_profiles')
-      .update({ jobs_completed_count: completed })
-      .eq('id', job.artisan_id);
+  //   // Derived counters, kept in the profile so feed ranking stays a single query.
+  //   const completed = await this.db.count('jobs', { artisan_id: job.artisan_id, status: 'COMPLETED' });
+  //   await this.db.from('artisan_profiles')
+  //     .update({ jobs_completed_count: completed })
+  //     .eq('id', job.artisan_id);
 
-    const customerCompleted = await this.db.count('jobs', { customer_id: job.customer_id, status: 'COMPLETED' });
-    await this.db.from('customer_profiles')
-      .update({ jobs_completed_count: customerCompleted })
-      .eq('user_id', job.customer_id);
+  //   const customerCompleted = await this.db.count('jobs', { customer_id: job.customer_id, status: 'COMPLETED' });
+  //   await this.db.from('customer_profiles')
+  //     .update({ jobs_completed_count: customerCompleted })
+  //     .eq('user_id', job.customer_id);
 
-    await this.recordStatusChange(job.job_post_id, 'IN_PROGRESS', 'COMPLETED', user, actor, 'Completed', jobId);
+  //   await this.recordStatusChange(job.job_post_id, 'IN_PROGRESS', 'COMPLETED', user, actor, 'Completed', jobId);
 
-    const post = await this.db.maybeOne<any>('job_posts', 'title', { id: job.job_post_id });
-    const artisan = await this.db.maybeOne<any>('artisan_profiles', 'user_id', { id: job.artisan_id });
+  //   const post = await this.db.maybeOne<any>('job_posts', 'title', { id: job.job_post_id });
+  //   const artisan = await this.db.maybeOne<any>('artisan_profiles', 'user_id', { id: job.artisan_id });
 
-    await this.notifications.notifyMany([
-      {
-        userId: job.customer_id, type: NotificationType.JOB_COMPLETED, entityType: 'JOB', entityId: jobId,
-        template: { jobTitle: post?.title }, data: { jobId },
-      },
-      ...(artisan ? [{
-        userId: artisan.user_id, type: NotificationType.JOB_COMPLETED, entityType: 'JOB', entityId: jobId,
-        template: { jobTitle: post?.title }, data: { jobId },
-      }] : []),
-    ]);
+  //   await this.notifications.notifyMany([
+  //     {
+  //       userId: job.customer_id, type: NotificationType.JOB_COMPLETED, entityType: 'JOB', entityId: jobId,
+  //       template: { jobTitle: post?.title }, data: { jobId },
+  //     },
+  //     ...(artisan ? [{
+  //       userId: artisan.user_id, type: NotificationType.JOB_COMPLETED, entityType: 'JOB', entityId: jobId,
+  //       template: { jobTitle: post?.title }, data: { jobId },
+  //     }] : []),
+  //   ]);
 
-    // Nudge the customer to review a day later, if they have not already.
-    await this.queue.enqueue(JobName.REVIEW_REMINDER, { jobId }, {
-      delaySeconds: 86_400, dedupeKey: `review-reminder:${jobId}`,
-    });
+  //   // Nudge the customer to review a day later, if they have not already.
+  //   await this.queue.enqueue(JobName.REVIEW_REMINDER, { jobId }, {
+  //     delaySeconds: 86_400, dedupeKey: `review-reminder:${jobId}`,
+  //   });
 
-    return { message: 'Job completed', status: 'COMPLETED' };
+  //   return { message: 'Job completed', status: 'COMPLETED' };
+  // }
+
+
+async complete(user: AuthUser, jobPostId: string) {
+  const job = await this.db.one<any>(
+    'jobs',
+    'id, job_post_id, customer_id, artisan_id, status',
+    { job_post_id: jobPostId },
+    'Job',
+  );
+
+  const jobId = job.id;
+
+  const actor: Actor =
+    user.roles.includes('ADMIN') && job.customer_id !== user.id
+      ? 'ADMIN'
+      : 'CUSTOMER';
+
+  if (actor === 'CUSTOMER' && job.customer_id !== user.id) {
+    throw new ForbiddenError('Only the customer can confirm completion');
   }
+
+  assertJobTransition(job.status as JobStatus, 'COMPLETED', actor);
+
+  const now = new Date().toISOString();
+
+  const updated = await this.db.updateIf<any>(
+    'jobs',
+    { id: jobId, status: job.status },
+    {
+      status: 'COMPLETED',
+      completed_at: now,
+      customer_confirmed_at: now,
+    },
+    'id, status',
+  );
+
+  if (!updated) {
+    throw new DomainException(
+      'CONCURRENT_MODIFICATION',
+      'This job just changed. Reload and try again.',
+      HttpStatus.CONFLICT,
+    );
+  }
+
+  await this.db.from('job_posts')
+    .update({ status: 'COMPLETED', completed_at: now })
+    .eq('id', job.job_post_id);
+
+  // Update artisan completed jobs count
+  const completed = await this.db.count('jobs', {
+    artisan_id: job.artisan_id,
+    status: 'COMPLETED',
+  });
+
+  await this.db.from('artisan_profiles')
+    .update({ jobs_completed_count: completed })
+    .eq('id', job.artisan_id);
+
+  // Update customer completed jobs count
+  const customerCompleted = await this.db.count('jobs', {
+    customer_id: job.customer_id,
+    status: 'COMPLETED',
+  });
+
+  await this.db.from('customer_profiles')
+    .update({ jobs_completed_count: customerCompleted })
+    .eq('user_id', job.customer_id);
+
+  await this.recordStatusChange(
+    job.job_post_id,
+    'IN_PROGRESS',
+    'COMPLETED',
+    user,
+    actor,
+    'Completed',
+    jobId,
+  );
+
+  const post = await this.db.maybeOne<any>(
+    'job_posts',
+    'title',
+    { id: job.job_post_id },
+  );
+
+  const artisan = await this.db.maybeOne<any>(
+    'artisan_profiles',
+    'user_id',
+    { id: job.artisan_id },
+  );
+
+  await this.notifications.notifyMany([
+    {
+      userId: job.customer_id,
+      type: NotificationType.JOB_COMPLETED,
+      entityType: 'JOB',
+      entityId: jobId,
+      template: { jobTitle: post?.title },
+      data: { jobId },
+    },
+    ...(artisan
+      ? [{
+          userId: artisan.user_id,
+          type: NotificationType.JOB_COMPLETED,
+          entityType: 'JOB',
+          entityId: jobId,
+          template: { jobTitle: post?.title },
+          data: { jobId },
+        }]
+      : []),
+  ]);
+
+  // Nudge customer to review a day later
+  await this.queue.enqueue(
+    JobName.REVIEW_REMINDER,
+    { jobId },
+    {
+      delaySeconds: 86_400,
+      dedupeKey: `review-reminder:${jobId}`,
+    },
+  );
+
+  return {
+    message: 'Job completed',
+    status: 'COMPLETED',
+  };
+}
+
 
   private actorFor(user: AuthUser, job: { customer_id: string; artisan_id: string }): Actor {
     if (job.customer_id === user.id) return 'CUSTOMER';
