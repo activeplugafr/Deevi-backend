@@ -180,7 +180,7 @@ export class ArtisansService {
   async listServiceAreas(artisanId: string) {
     const { data } = await this.db
       .from('artisan_service_areas')
-      .select('id, label, neighbourhood, city, state, country, latitude, longitude, radius_km, is_primary')
+      .select('id, label, neighbourhood, city, lga, state, country, latitude, longitude, radius_km, is_primary')
       .eq('artisan_id', artisanId)
       .order('is_primary', { ascending: false });
     return data ?? [];
