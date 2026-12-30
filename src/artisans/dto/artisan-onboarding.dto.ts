@@ -27,6 +27,10 @@ export class ServiceAreaInputDto {
   @IsOptional() @IsString() @MaxLength(120)
   state?: string;
 
+  @ApiPropertyOptional({ example: 'Agege' })
+  @IsOptional() @IsString() @MaxLength(120)
+  lga?: string;
+
   @ApiPropertyOptional({ example: 6.5095 })
   @IsOptional() @Type(() => Number) @IsLatitude()
   latitude?: number;
