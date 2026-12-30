@@ -17,7 +17,10 @@ describe('ArtisansService', () => {
     catalogue = { resolveServiceReference: vi.fn().mockResolvedValue({ id: 'service-1', category_id: 'cat-1' }) };
     cache = createMockCache();
     storage = createMockStorage();
-    service = new ArtisansService(db as any, catalogue, cache as any, storage as any, createMockNotifications() as any);
+    const authContext = { invalidate: vi.fn(), invalidateByUserId: vi.fn() };
+    service = new ArtisansService(
+      db as any, catalogue, cache as any, storage as any, createMockNotifications() as any, authContext as any,
+    );
   });
 
   describe('the approval gate', () => {

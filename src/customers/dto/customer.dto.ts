@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsUrl, IsUUID } from 'class-validator';
 
 export class CustomerProfileDto {
   @ApiProperty({ format: 'uuid' }) id: string;
@@ -20,4 +20,8 @@ export class UpdateCustomerProfileDto {
   @ApiPropertyOptional({ enum: ['IN_APP', 'PHONE', 'EMAIL'] })
   @IsOptional() @IsIn(['IN_APP', 'PHONE', 'EMAIL'])
   preferredContact?: string;
+
+  @ApiPropertyOptional({ example: 'https://cdn.deevi.app/avatars/user.jpg' })
+  @IsOptional() @IsUrl()
+  avatarUrl?: string;
 }

@@ -6,6 +6,7 @@ import type { AuthUser } from '../common/types/auth-user.js';
 import { CustomerArtisansQueryDto } from './dto/artisans.dto.js';
 import { CacheService } from '../cache/cache.service.js';
 import { CacheKeys, CacheTtl } from '../cache/cache-keys.js';
+import { AuthContextService } from '../auth/auth-context.service.js';
 
 const PROFILE_COLUMNS =
   'id, user_id, default_location_id, jobs_posted_count, jobs_completed_count, rating_average, rating_count, preferred_contact, created_at, avatar_url, full_name';
@@ -14,8 +15,8 @@ const PROFILE_COLUMNS =
 export class CustomersService {
   constructor(
     private readonly db: DatabaseService,
-        private readonly cache: CacheService,
-    
+    private readonly cache: CacheService,
+    private readonly authContext: AuthContextService,
   ) { }
 
   /** Creates the profile on demand so an ARTISAN can also post jobs. */
@@ -62,11 +63,19 @@ export class CustomersService {
       if (!location) throw new NotFoundError('Location');
     }
 
-    return this.db.updateOne('customer_profiles', { user_id: user.id }, compact({
+    const updated = await this.db.updateOne('customer_profiles', { user_id: user.id }, compact({
       default_location_id: values.defaultLocationId,
       preferred_contact: values.preferredContact,
       avatar_url: values.avatarUrl,
     }), PROFILE_COLUMNS, 'Customer profile');
+
+    // Keep the account avatar (auth/me) in lockstep with the customer profile.
+    if (values.avatarUrl !== undefined) {
+      await this.db.updateOne('users', { id: user.id }, { avatar_url: values.avatarUrl }, 'id', 'User');
+      await this.authContext.invalidateByUserId(user.id);
+    }
+
+    return updated;
   }
 
 

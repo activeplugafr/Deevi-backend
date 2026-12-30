@@ -50,6 +50,16 @@ export class UsersService {
     }
 
     const updated = await this.db.updateOne('users', { id: user.id }, values, USER_COLUMNS, 'User');
+
+    // Mirror the account avatar onto any role profile so artisan/me and
+    // customers/me never disagree with auth/me.
+    if (values.avatar_url !== undefined) {
+      await Promise.all([
+        this.db.updateIf('artisan_profiles', { user_id: user.id }, { avatar_url: values.avatar_url }, 'id'),
+        this.db.updateIf('customer_profiles', { user_id: user.id }, { avatar_url: values.avatar_url }, 'id'),
+      ]);
+    }
+
     await this.authContext.invalidate(user.authUserId);
     return updated;
   }

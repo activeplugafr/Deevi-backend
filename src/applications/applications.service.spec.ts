@@ -28,7 +28,10 @@ describe('ApplicationsService', () => {
     notifications = createMockNotifications();
     // The real ArtisansService is used for its approval gate, which is the
     // behaviour under test; its own dependencies are irrelevant here.
-    artisans = new ArtisansService(db as any, {} as any, {} as any, {} as any, createMockNotifications() as any);
+    artisans = new ArtisansService(
+      db as any, {} as any, {} as any, {} as any, createMockNotifications() as any,
+      { invalidate: vi.fn(), invalidateByUserId: vi.fn() } as any,
+    );
     service = new ApplicationsService(db as any, artisans, notifications as any);
   });
 

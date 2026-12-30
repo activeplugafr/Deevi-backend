@@ -7,6 +7,7 @@ import { StorageService } from '../storage/storage.service.js';
 import { StorageBucket } from '../storage/storage.constants.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { NotificationType } from '../notifications/notification-types.js';
+import { AuthContextService } from '../auth/auth-context.service.js';
 import { DomainException, NotFoundError } from '../common/errors/domain.exception.js';
 import { compact } from '../catalogue/catalogue-admin.service.js';
 import type { AuthUser } from '../common/types/auth-user.js';
@@ -40,6 +41,7 @@ export class ArtisansService {
     private readonly cache: CacheService,
     private readonly storage: StorageService,
     private readonly notifications: NotificationsService,
+    private readonly authContext: AuthContextService,
   ) { }
 
   /** Resolves the caller's artisan profile id, or explains how to get one. */
@@ -110,6 +112,12 @@ export class ArtisansService {
       last_active_at: new Date().toISOString(),
       avatar_url: dto.avatarUrl,
     }), ARTISAN_PROFILE_COLUMNS, 'Artisan profile');
+
+    // Keep the account avatar (auth/me) in lockstep with the artisan profile.
+    if (dto.avatarUrl !== undefined) {
+      await this.db.updateOne('users', { id: user.id }, { avatar_url: dto.avatarUrl }, 'id', 'User');
+      await this.authContext.invalidateByUserId(user.id);
+    }
 
     await this.cache.del(CacheKeys.publicArtisan(artisanId));
     await this.refreshCompletion(artisanId);

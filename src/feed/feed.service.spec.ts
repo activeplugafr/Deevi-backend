@@ -25,7 +25,10 @@ describe('FeedService', () => {
 
   beforeEach(() => {
     db = createMockDb();
-    artisans = new ArtisansService(db as any, {} as any, createMockCache() as any, createMockStorage() as any, createMockNotifications() as any);
+    artisans = new ArtisansService(
+      db as any, {} as any, createMockCache() as any, createMockStorage() as any, createMockNotifications() as any,
+      { invalidate: vi.fn(), invalidateByUserId: vi.fn() } as any,
+    );
     service = new FeedService(db as any, artisans);
   });
 
