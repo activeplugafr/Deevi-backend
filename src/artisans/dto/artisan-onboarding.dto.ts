@@ -21,15 +21,15 @@ export class ServiceAreaInputDto {
 
   @ApiProperty({ example: 'Lagos Mainland' })
   @IsOptional() @IsString() @MaxLength(120)
-  city: string;
+  city?: string;
 
   @ApiPropertyOptional({ example: 'Lagos' })
   @IsString() @IsNotEmpty() @MaxLength(120)
-  state?: string;
+  state: string;
 
   @ApiPropertyOptional({ example: 'Agege' })
   @IsString() @IsNotEmpty() @MaxLength(120)
-  lga?: string;
+  lga: string;
 
   @ApiPropertyOptional({ example: 6.5095 })
   @IsOptional() @Type(() => Number) @IsLatitude()
