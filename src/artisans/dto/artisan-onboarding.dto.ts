@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  IsArray, IsIn, IsInt, IsLatitude, IsLongitude, IsNotEmpty, IsOptional,
+  IsArray, IsIn, IsInt, IsLatitude, IsLongitude, isNotEmpty, IsNotEmpty, IsOptional,
   IsString, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 
@@ -20,15 +20,15 @@ export class ServiceAreaInputDto {
   neighbourhood?: string;
 
   @ApiProperty({ example: 'Lagos Mainland' })
-  @IsString() @IsNotEmpty() @MaxLength(120)
+  @IsOptional() @IsString() @MaxLength(120)
   city: string;
 
   @ApiPropertyOptional({ example: 'Lagos' })
-  @IsOptional() @IsString() @MaxLength(120)
+  @IsString() @IsNotEmpty() @MaxLength(120)
   state?: string;
 
   @ApiPropertyOptional({ example: 'Agege' })
-  @IsOptional() @IsString() @MaxLength(120)
+  @IsString() @IsNotEmpty() @MaxLength(120)
   lga?: string;
 
   @ApiPropertyOptional({ example: 6.5095 })
